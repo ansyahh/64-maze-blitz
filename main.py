@@ -16,7 +16,9 @@ meeting found is no longer than any path still undiscovered.
 
 The grid is one flat bytes object with a one-cell wall border, so a
 step never needs a bounds check: neighbours are plain index offsets.
-Distances live in two plain int lists; visited is just "distance >= 0".
+Distances for both searches live in one plain int list with a sign
+encoding (positive for the S side, negative for the E side, zero
+unvisited), so the hot loop does one distance lookup per neighbour.
 Only the Python 3.13 standard library is used; no network, no clock,
 no randomness, so a run is deterministic.
 """
@@ -33,11 +35,15 @@ def shortest(grid, w, start, exit_, n):
 
     grid is bytes of length n, walls are WALL, w is the padded row
     width. Returns -1 when exit_ is unreachable.
+
+    One distance list holds both searches: a positive entry is the
+    S-side distance plus one, a negative entry is the E-side distance
+    plus one negated, zero is unvisited. One list instead of two
+    halves the lookups in the hot loop and the allocation per maze.
     """
-    da = [-1] * n
-    db = [-1] * n
-    da[start] = 0
-    db[exit_] = 0
+    dist = [0] * n
+    dist[start] = 1
+    dist[exit_] = -1
     fa = [start]
     fb = [exit_]
     ad = 0
@@ -49,29 +55,37 @@ def shortest(grid, w, start, exit_, n):
         nd = ad + 1
         for u in fa:
             v = u - w
-            if grid[v] != WALL and da[v] < 0:
-                if db[v] >= 0:
-                    return nd + db[v]
-                da[v] = nd
-                append(v)
+            if grid[v] != WALL:
+                d = dist[v]
+                if d == 0:
+                    dist[v] = nd + 1
+                    append(v)
+                elif d < 0:
+                    return nd - d - 1
             v = u + w
-            if grid[v] != WALL and da[v] < 0:
-                if db[v] >= 0:
-                    return nd + db[v]
-                da[v] = nd
-                append(v)
+            if grid[v] != WALL:
+                d = dist[v]
+                if d == 0:
+                    dist[v] = nd + 1
+                    append(v)
+                elif d < 0:
+                    return nd - d - 1
             v = u - 1
-            if grid[v] != WALL and da[v] < 0:
-                if db[v] >= 0:
-                    return nd + db[v]
-                da[v] = nd
-                append(v)
+            if grid[v] != WALL:
+                d = dist[v]
+                if d == 0:
+                    dist[v] = nd + 1
+                    append(v)
+                elif d < 0:
+                    return nd - d - 1
             v = u + 1
-            if grid[v] != WALL and da[v] < 0:
-                if db[v] >= 0:
-                    return nd + db[v]
-                da[v] = nd
-                append(v)
+            if grid[v] != WALL:
+                d = dist[v]
+                if d == 0:
+                    dist[v] = nd + 1
+                    append(v)
+                elif d < 0:
+                    return nd - d - 1
         fa = nxt
         ad = nd
         if not fa:
@@ -82,29 +96,37 @@ def shortest(grid, w, start, exit_, n):
         nd = bd + 1
         for u in fb:
             v = u - w
-            if grid[v] != WALL and db[v] < 0:
-                if da[v] >= 0:
-                    return nd + da[v]
-                db[v] = nd
-                append(v)
+            if grid[v] != WALL:
+                d = dist[v]
+                if d == 0:
+                    dist[v] = -(nd + 1)
+                    append(v)
+                elif d > 0:
+                    return nd + d - 1
             v = u + w
-            if grid[v] != WALL and db[v] < 0:
-                if da[v] >= 0:
-                    return nd + da[v]
-                db[v] = nd
-                append(v)
+            if grid[v] != WALL:
+                d = dist[v]
+                if d == 0:
+                    dist[v] = -(nd + 1)
+                    append(v)
+                elif d > 0:
+                    return nd + d - 1
             v = u - 1
-            if grid[v] != WALL and db[v] < 0:
-                if da[v] >= 0:
-                    return nd + da[v]
-                db[v] = nd
-                append(v)
+            if grid[v] != WALL:
+                d = dist[v]
+                if d == 0:
+                    dist[v] = -(nd + 1)
+                    append(v)
+                elif d > 0:
+                    return nd + d - 1
             v = u + 1
-            if grid[v] != WALL and db[v] < 0:
-                if da[v] >= 0:
-                    return nd + da[v]
-                db[v] = nd
-                append(v)
+            if grid[v] != WALL:
+                d = dist[v]
+                if d == 0:
+                    dist[v] = -(nd + 1)
+                    append(v)
+                elif d > 0:
+                    return nd + d - 1
         fb = nxt
         bd = nd
     return -1
